@@ -130,8 +130,12 @@ public actor AnisetteConfigManager {
             return config
         }()
 
-        let resolvedClientInfo   = (udClientInfo?.isEmpty == false ? udClientInfo : fileConfig?.clientInfo) ?? AppConstants.Anisette.defaultClientInfo
-        let resolvedUserAgent    = (udUserAgent?.isEmpty == false ? udUserAgent : fileConfig?.userAgent) ?? AppConstants.Anisette.defaultUserAgent
+        let storedClientInfo     = (udClientInfo?.isEmpty == false ? udClientInfo : fileConfig?.clientInfo)
+        let sanitizedClientInfo  = Self.sanitizedClientInfo(storedClientInfo)
+        let resolvedClientInfo   = sanitizedClientInfo ?? AppConstants.Anisette.defaultClientInfo
+        // a rejected client info was replaced by the default: send the user agent that belongs to it
+        let storedUserAgent      = (udUserAgent?.isEmpty == false ? udUserAgent : fileConfig?.userAgent)
+        let resolvedUserAgent    = (sanitizedClientInfo == nil ? nil : storedUserAgent) ?? AppConstants.Anisette.defaultUserAgent
         let resolvedDeviceID     = (udDeviceID?.isEmpty == false ? udDeviceID : fileConfig?.customDeviceID)
         let resolvedLocalUserID  = (udLocalUserID?.isEmpty == false ? udLocalUserID : fileConfig?.customLocalUserID)
         let resolvedLocale       = (udLocale?.isEmpty == false ? udLocale : fileConfig?.customLocale)
@@ -151,6 +155,20 @@ public actor AnisetteConfigManager {
             customSerialNumber: resolvedSerialNumber,
             customRoutingInfo: resolvedRoutingInfo
         )
+    }
+
+    /// Apple's GSA edge answers HTTP 503 when X-Mme-Client-Info names the OS "macOS;" (since 2026-11-20) or
+    /// carries "com.apple.dt.Xcode" (since 2026-09). Saved overrides, imported configs and values loaded from
+    /// anisette servers can still hold either, so repair them on every read: rename the OS to "Mac OS X;",
+    /// and drop an Xcode identity entirely (returns nil, i.e. use the default).
+    static func sanitizedClientInfo(_ clientInfo: String?) -> String? {
+        guard let clientInfo, !clientInfo.isEmpty else {
+            return nil
+        }
+        if clientInfo.range(of: "com.apple.dt.Xcode", options: .caseInsensitive) != nil {
+            return nil
+        }
+        return clientInfo.replacingOccurrences(of: "macOS;", with: "Mac OS X;")
     }
 
     public func makeRequestHeaders() -> AnisetteRequestHeaders {

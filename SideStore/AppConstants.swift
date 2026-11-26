@@ -69,8 +69,11 @@ public enum AppConstants {
         public static var defaultODAMetadataURLString: String { defaultODAMetadataURL.absoluteString }
 
         // Proxied from upstream SideSign
-        public static let defaultClientInfo           = Constants.Anisette.defaultClientInfo
-        public static let defaultUserAgent            = Constants.Anisette.defaultUserAgent
+        // Since 2026-11-20 Apple's GSA edge answers HTTP 503 to any X-Mme-Client-Info carrying "macOS;"
+        // (and, since 2026-09, "com.apple.dt.Xcode"). SideSign/AnisetteKit still default to "macOS;", so
+        // use a pair that GSA accepts (the same one the Mac/Windows anisette servers report).
+        public static let defaultClientInfo           = "<MacBookPro13,3> <Mac OS X;10.12.6;16G29> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
+        public static let defaultUserAgent            = "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0"
 
         public enum URLs {
             public static let grandSlamLookup = Constants.Anisette.URLs.grandSlamLookup
